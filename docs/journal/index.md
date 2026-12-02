@@ -7,6 +7,8 @@ has_children: true
 
 # Journal de bord
 
+Les journaux de bords ci-dessous contiennent les avancés de chaque membres, ses choix techniques et ses actions au sein de l'association dans le cadre de la coupe.
+<!--
 {: .a_supprimer }
 > Chaque membre de l'équipe tient **son propre** journal : une page par séance de
 > travail, pendant les heures prévues **ou en dehors**. 5 à 10 minutes en fin de
@@ -22,3 +24,4 @@ has_children: true
 > s'afficheront alors dans l'ordre chronologique dans le menu.
 >
 > Voir [Tenir un journal de bord](https://doc.makerspace-amiens.fr/workshops/methodologie-de-projet/tutorials/journal-de-bord/).
+-->
