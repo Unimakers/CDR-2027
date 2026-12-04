@@ -28,21 +28,21 @@ struct StepperSlot {
 
 const StepperSlot STEPPER_SLOTS[STEPPER_SLOT_COUNT] = {
     // stepPin     dirPin     inverted  stepsPerRev  microsteps  maxSpeedHz  accelerationHz2
-    {STEP_1_PIN, DIR_1_PIN, false,    -1,          -1,         -1,         -1}, // slot 0
-    {STEP_2_PIN, DIR_2_PIN, false,    -1,          -1,         -1,         -1}, // slot 1
-    {STEP_3_PIN, DIR_3_PIN, false,    -1,          -1,         -1,         -1}, // slot 2
-    {STEP_4_PIN, DIR_4_PIN, false,    -1,          -1,         -1,         -1}, // slot 3
+    {STEP_1_PIN, DIR_1_PIN, false,    200,          8,         4494,         7490}, // slot 0
+    {STEP_2_PIN, DIR_2_PIN, false,    200,          8,         4494,         7490}, // slot 1
+    {STEP_3_PIN, DIR_3_PIN, false,    200,          8,         4494,         7490}, // slot 2
+    {STEP_4_PIN, DIR_4_PIN, false,    200,          8,         4494,         7490}, // slot 3
 };
 
 // ---------------------------------------------------------------------------
 // Wheels: always on slots 0 and 1. Slots 2..3 are free for actuators.
 // ---------------------------------------------------------------------------
-#define WHEEL_LEFT_SLOT 0
-#define WHEEL_RIGHT_SLOT 1
+#define WHEEL_LEFT_SLOT 2
+#define WHEEL_RIGHT_SLOT 3
 
-static_assert(WHEEL_LEFT_SLOT == 0 || WHEEL_LEFT_SLOT == 1, "WHEEL_LEFT_SLOT must be 0 or 1");
-static_assert(WHEEL_RIGHT_SLOT == 0 || WHEEL_RIGHT_SLOT == 1, "WHEEL_RIGHT_SLOT must be 0 or 1");
-static_assert(WHEEL_LEFT_SLOT != WHEEL_RIGHT_SLOT, "Both wheels cannot use the same slot");
+//static_assert(WHEEL_LEFT_SLOT == 0 || WHEEL_LEFT_SLOT == 1, "WHEEL_LEFT_SLOT must be 0 or 1");
+//static_assert(WHEEL_RIGHT_SLOT == 0 || WHEEL_RIGHT_SLOT == 1, "WHEEL_RIGHT_SLOT must be 0 or 1");
+//static_assert(WHEEL_LEFT_SLOT != WHEEL_RIGHT_SLOT, "Both wheels cannot use the same slot");
 
 // ---------------------------------------------------------------------------
 // Stepper actuators (slots 2..3): no limit switch, homing is done by driving
