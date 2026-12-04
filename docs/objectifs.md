@@ -33,10 +33,11 @@ le robot est capable :
 - fonctionnel avant la coupe de belgique (premier test), > 90%  
 - fonctionnel avant la coupe de france > 100%,
 
-les PAMMI sont capables :
+les PAMI sont capables :
 
 - avancer de 10cm constant, = 100%
 - détecter les obstacles 20x sur 20, = 80%
 - tourner sur lui meme de 90° constant, = 100%
 - tirer les boules de mousses dans le chateau, >= 50%
 - avoir un actionneur fonctioner pour toucher l'adversaire, = 100%
+
