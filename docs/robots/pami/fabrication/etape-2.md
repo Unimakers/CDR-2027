@@ -2,6 +2,7 @@
 layout: default
 title: "Étape 2 : assemblage"
 parent: Fabrication et assemblage
+grand_parent: Les PAMI
 nav_order: 2
 ---
 

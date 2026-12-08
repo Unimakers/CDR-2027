@@ -1,7 +1,8 @@
 ---
 layout: default
 title: Fabrication et assemblage
-nav_order: 6
+parent: Le Robot Principal
+nav_order: 5
 has_children: true
 ---
 

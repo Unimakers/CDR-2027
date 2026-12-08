@@ -2,6 +2,7 @@
 layout: default
 title: "Étape 1 : préparation des pièces"
 parent: Fabrication et assemblage
+grand_parent: Le Robot Principal
 nav_order: 1
 ---
 

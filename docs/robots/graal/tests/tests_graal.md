@@ -1,8 +1,9 @@
 ---
 layout: default
-title: Tests robot principal
+title: Tests Graal
 parent: Tests et résultats
-nav_order: 1
+grand_parent: Le Graal
+nav_order: 6
 ---
 
 # Tests robot principal
