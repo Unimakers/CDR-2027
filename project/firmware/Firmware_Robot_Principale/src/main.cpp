@@ -1,379 +1,160 @@
-// TEST 6 C++: drive in a square, stop in front of an obstacle seen by the LiDAR LD06,
-// start with the tirette
+// TEST 8 C++: switches on the PCF8574 + push buttons + tirette
 // RESULTS : N/A
 //
-// Wiring: left wheel on slot WHEEL_LEFT_SLOT, right wheel on slot WHEEL_RIGHT_SLOT
-// (robot_config.h), 24V ON, LD06 on J5, tirette on its connector (GPIO21, contact to GND).
-// Sequence:
-//   1. boot: if the tirette is not in place, insert it (motors enabled, robot holds still)
-//   2. pull the tirette -> the robot drives the square forever (forward SQUARE_SIDE_MM,
-//      turn 90 deg, x4, pause, repeat)
-//   3. put the tirette back -> the wheels decelerate to a stop. Pull it again -> the square
-//      restarts from its first side.
-//
-// Obstacle stop (360 deg, all around the robot):
-//   - if at least OBSTACLE_MIN_POINTS points of a scan are between LIDAR_MIN_MM and
-//     LIDAR_STOP_MM, the wheels decelerate to a stop. LIDAR_MIN_MM hides the robot's own
-//     chassis: if the robot never moves, the lidar sees the chassis -> raise LIDAR_MIN_MM.
-//   - when no obstacle has been seen for OBSTACLE_CLEAR_MS, the interrupted move resumes
-//     towards its original target: the square keeps its shape
-//   - no LiDAR scan for LIDAR_TIMEOUT_MS (connector, power) = stop too
-//
-// The square is a non-blocking state machine: loop() must come back often to empty the
-// LiDAR UART buffer. No teleplot stream here: printing a scan at 115200 baud blocks ~0.4 s,
-// the robot would react to obstacles that late. A [DIAG] line is printed every second.
-//
-// Tuning: side too short/long -> WHEEL_DIAMETER_MM, turns over/under 90 deg -> WHEEL_BASE_MM.
-// Serial commands (115200): p = pause/resume (after the current move),
-// d = disable motors (free wheels), e = enable.
+// Reads every input of the board and prints a line each time one changes:
+//   - switch1..switch5 on the PCF8574 ICM1 (I2C, PCF_ADDR), P7..P3, contact to GND
+//   - Button1 (GPIO48), Button2 (GPIO47), tirette (GPIO21), contact to GND, INPUT_PULLUP
+// A full state line is also printed every STATUS_PERIOD_MS.
+// Expected: everything "open" at rest, "CLOSED" while the switch / button is pressed.
+//   - PCF not at PCF_ADDR: the test scans 0x20-0x27 (PCF8574) and 0x38-0x3F (PCF8574A),
+//     uses the address found and says which value to put in board_pins.h
+//   - "[PCF] not found" anywhere = PCF not powered (3V3), not soldered, SDA/SCL: run test 1
+//   - a switch always CLOSED = short to GND / connector wired backwards
+//   - Button1 stuck or weird: GPIO48 also drives the onboard RGB LED of the DevKitC-1 v1.0
+// No 24V needed: USB is enough (3V3 powers the PCF).
 // To run it: copy this file over src/main.cpp.
 
 #include <Arduino.h>
+#include <Wire.h>
 #include "config.h"
-#include "ld06.h"
-#include "steppers.h"
 
-#define WHEEL_DIAMETER_MM 79.0f   // TODO: measure on the robot
-#define WHEEL_BASE_MM 315.0f      // TODO: measure (contact point to contact point)
-#define WHEEL_SPEED_PERCENT 50    // of the slot maxSpeedHz: slower = shorter braking distance
-#define SQUARE_SIDE_MM 200.0f
-#define TURN_DIRECTION 1          // 1 = left turns (counter-clockwise square), -1 = right turns
-#define SETTLE_MS 300             // pause after each move
-#define SQUARE_PAUSE_MS 2000      // pause after each full square
-#define SQUARE_STEPS 8            // 4 x (forward + turn)
+#define POLL_PERIOD_MS 20     // also acts as debounce
+#define STATUS_PERIOD_MS 2000
 
-#define LIDAR_MIN_MM 120          // closer points are ignored (robot chassis, noise). TODO: tune
-#define LIDAR_STOP_MM 200         // obstacle closer than this = stop. Must include the braking distance
-#define LIDAR_MIN_INTENSITY 10    // weaker points are noise
-#define OBSTACLE_MIN_POINTS 3     // points needed in one scan (1 = stops on noise)
-#define OBSTACLE_CLEAR_MS 500     // obstacle gone for this long -> the robot restarts
-#define LIDAR_TIMEOUT_MS 500      // no scan for this long -> stop (10 scans/s normally)
+struct GpioInput {
+    const char *name;
+    uint8_t pin;
+};
 
-#define TIRETTE_INSERTED_LEVEL LOW // contact to GND + INPUT_PULLUP. Inverted? set HIGH
-#define TIRETTE_DEBOUNCE_MS 50
-
-// Global: the 2 scan buffers take ~38 kB, far too much for the stack
-LD06 ld06(Serial1, LD06_PWM_PIN);
-
-static FastAccelStepper* leftWheel = nullptr;
-static FastAccelStepper* rightWheel = nullptr;
-static bool paused = false;
-static bool motorsOn = false;
-static bool running = false; // tirette pulled
-
-enum class Phase { WAIT, MOVING, SETTLE, SQUARE_DONE };
-static Phase phase = Phase::WAIT;
-static int squareStep = 0; // even = forward, odd = turn
-static uint32_t phaseAt = 0;
-static long targetLeft = 0, targetRight = 0; // absolute targets of the current move
-static bool moveInterrupted = false;         // current move stopped by an obstacle
-
-// Obstacle detection, updated on every new scan
-static bool obstacle = false; // an obstacle is (or was, < OBSTACLE_CLEAR_MS ago) too close
-static uint32_t obstacleSeenAt = 0;
-static uint32_t lastScanAt = 0;
-static uint16_t nearestMm = 0;   // nearest valid point of the last scan, 0 = none
-static float nearestDeg = 0.0f;
+static const GpioInput GPIO_INPUTS[] = {
+    {"Button1", BUTTON_1_PIN},
+    {"Button2", BUTTON_2_PIN},
+    {"Tirette", TIRETTE_PIN},
+};
+#define GPIO_INPUT_COUNT (sizeof(GPIO_INPUTS) / sizeof(GPIO_INPUTS[0]))
 
 // ---------------------------------------------------------------------------
-// Tirette
+// PCF8574
 // ---------------------------------------------------------------------------
 
-static bool tiretteIsInserted() {
-    return digitalRead(TIRETTE_PIN) == TIRETTE_INSERTED_LEVEL;
+static uint8_t pcfAddr = PCF_ADDR; // replaced by the scan if the PCF is elsewhere
+
+static bool i2cPresent(uint8_t address) {
+    Wire.beginTransmission(address);
+    return Wire.endTransmission() == 0;
 }
 
-// Tirette state, only changes after TIRETTE_DEBOUNCE_MS of stable reading
-static bool tiretteDebounced() {
-    static bool stable = tiretteIsInserted();
-    static bool last = stable;
-    static uint32_t changedAt = 0;
-    bool now = tiretteIsInserted();
-    if (now != last) {
-        last = now;
-        changedAt = millis();
-    } else if (now != stable && millis() - changedAt >= TIRETTE_DEBOUNCE_MS) {
-        stable = now;
-    }
-    return stable;
-}
-
-// ---------------------------------------------------------------------------
-// LiDAR
-// ---------------------------------------------------------------------------
-
-// Opens Serial1 with RX on rxPin and counts the bytes received in 1 s (LD06 ~17 kB/s)
-static int listenOn(int rxPin, int txPin) {
-    Serial1.end();
-    Serial1.begin(LD06_BAUDRATE, SERIAL_8N1, rxPin, txPin);
-    delay(20);
-    while (Serial1.available()) Serial1.read(); // glitch bytes of the pin switch
-    int n = 0;
-    uint32_t t0 = millis();
-    while (millis() - t0 < 1000) {
-        while (Serial1.available()) { Serial1.read(); n++; }
-        delay(1);
-    }
-    Serial.printf("[LIDAR] RX on GPIO%d: %d bytes in 1 s\n", rxPin, n);
-    return n;
-}
-
-// The PCB nets "RX"/"TX" may be named from the lidar side: keep the pin the data arrives on
-static void lidarBegin() {
-    pinMode(LD06_PWM_PIN, OUTPUT);
-    digitalWrite(LD06_PWM_PIN, LOW); // LOW = internal speed control (~10 turns/s)
-    Serial1.setRxBufferSize(16384);
-    // Do NOT call ld06.init(): it opens Serial1 on the default pins, wrong on this board
-    const int MIN_BYTES = 1000;
-    if (listenOn(LD06_RX_PIN, LD06_TX_PIN) >= MIN_BYTES) {
-        Serial.printf("[LIDAR] OK, data on GPIO%d\n", LD06_RX_PIN);
-    } else if (listenOn(LD06_TX_PIN, LD06_RX_PIN) >= MIN_BYTES) {
-        Serial.printf("[LIDAR] data on GPIO%d: swap LD06_RX_PIN/LD06_TX_PIN in board_pins.h\n", LD06_TX_PIN);
-    } else {
-        Serial.println("[LIDAR] no data on GPIO8 nor GPIO9: the robot will not move (check J5)");
-    }
-}
-
-// Called on every new scan
-static void checkObstacle() {
-    lastScanAt = millis();
-    uint16_t close = 0;
-    nearestMm = 0;
-    for (uint16_t i = 0; i < ld06.getNbPointsInScan(); i++) {
-        DataPoint* p = ld06.getPoints(i);
-        if (p->distance < LIDAR_MIN_MM || p->intensity < LIDAR_MIN_INTENSITY) continue;
-        if (nearestMm == 0 || p->distance < nearestMm) {
-            nearestMm = p->distance;
-            nearestDeg = p->angle;
-        }
-        if (p->distance < LIDAR_STOP_MM) close++;
-    }
-    if (close >= OBSTACLE_MIN_POINTS) {
-        if (!obstacle) {
-            Serial.printf("[OBST] obstacle at %u mm, %.0f deg (%u points < %u mm) -> stop\n",
-                          nearestMm, nearestDeg, close, (unsigned)LIDAR_STOP_MM);
-        }
-        obstacle = true;
-        obstacleSeenAt = millis();
-    }
-}
-
-// true = the robot must not move: obstacle too close, or no LiDAR data
-static bool robotBlocked() {
-    if (obstacle && millis() - obstacleSeenAt >= OBSTACLE_CLEAR_MS) {
-        obstacle = false;
-        Serial.println("[OBST] path clear");
-    }
-    static bool lidarLost = false;
-    bool lost = millis() - lastScanAt >= LIDAR_TIMEOUT_MS;
-    if (lost != lidarLost) {
-        lidarLost = lost;
-        Serial.println(lost ? "[OBST] no LiDAR scan -> stop (check J5)" : "[OBST] LiDAR back");
-    }
-    return obstacle || lost;
-}
-
-// ---------------------------------------------------------------------------
-// Wheels
-// ---------------------------------------------------------------------------
-
-// microsteps per mm of wheel travel (same steps/rev on both wheels)
-static float stepsPerMm() {
-    return stepperSlotStepsPerRev(WHEEL_LEFT_SLOT) / (PI * WHEEL_DIAMETER_MM);
-}
-
-static long distanceToSteps(float mm) {
-    return lroundf(mm * stepsPerMm());
-}
-
-// On-the-spot rotation: each wheel travels an arc of radius WHEEL_BASE_MM / 2
-static long angleToSteps(float deg) {
-    return distanceToSteps(deg * PI / 180.0f * (WHEEL_BASE_MM / 2.0f));
-}
-
-static void setMotors(bool on) {
-    stepperMotorsEnable(on);
-    motorsOn = on;
-}
-
-static bool wheelsRunning() {
-    return (leftWheel && leftWheel->isRunning()) || (rightWheel && rightWheel->isRunning());
-}
-
-// Relative move of both wheels; remembers the absolute targets to resume after an obstacle
-static void moveWheels(const char* label, long leftSteps, long rightSteps) {
-    Serial.printf("[MOVE] %s: L %+ld  R %+ld usteps\n", label, leftSteps, rightSteps);
-    if (leftWheel) {
-        targetLeft = leftWheel->getCurrentPosition() + leftSteps;
-        leftWheel->moveTo(targetLeft);
-    }
-    if (rightWheel) {
-        targetRight = rightWheel->getCurrentPosition() + rightSteps;
-        rightWheel->moveTo(targetRight);
-    }
-}
-
-// Starts move number squareStep of the square
-static void startSquareStep() {
-    if (squareStep % 2 == 0) {
-        long s = distanceToSteps(SQUARE_SIDE_MM);
-        moveWheels("forward", s, s);
-    } else {
-        long s = angleToSteps(TURN_DIRECTION * 90.0f);
-        moveWheels("turn", -s, s);
-    }
-    phase = Phase::MOVING;
-}
-
-// Stops the square: decelerates (or cuts at once if hard = true), back to WAIT
-static void stopSquare(bool hard) {
-    if (hard) {
-        if (leftWheel) leftWheel->forceStop();
-        if (rightWheel) rightWheel->forceStop();
-    } else {
-        if (leftWheel) leftWheel->stopMove();
-        if (rightWheel) rightWheel->stopMove();
-    }
-    phase = Phase::WAIT;
-    moveInterrupted = false;
-}
-
-// Square state machine, called on every loop() pass, never blocks
-static void updateSquare() {
-    bool blocked = robotBlocked();
-    bool canMove = running && !paused && motorsOn && !blocked;
-    switch (phase) {
-    case Phase::WAIT:
-        // also wait for the end of a deceleration (tirette put back then pulled quickly)
-        if (canMove && !wheelsRunning()) {
-            squareStep = 0;
-            startSquareStep();
-        }
-        break;
-    case Phase::MOVING:
-        if (blocked) {
-            if (!moveInterrupted) {
-                if (leftWheel) leftWheel->stopMove(); // decelerate, the targets are kept
-                if (rightWheel) rightWheel->stopMove();
-                moveInterrupted = true;
-            }
-        } else if (moveInterrupted) {
-            // obstacle gone: once fully stopped, finish the move towards the same targets
-            if (!wheelsRunning()) {
-                Serial.println("[MOVE] resume");
-                if (leftWheel) leftWheel->moveTo(targetLeft);
-                if (rightWheel) rightWheel->moveTo(targetRight);
-                moveInterrupted = false;
-            }
-        } else if (!wheelsRunning()) {
-            phase = Phase::SETTLE;
-            phaseAt = millis();
-        }
-        break;
-    case Phase::SETTLE:
-        if (canMove && millis() - phaseAt >= SETTLE_MS) {
-            squareStep++;
-            if (squareStep >= SQUARE_STEPS) {
-                Serial.printf("[TEST] square done (uptime %lu ms)\n", millis());
-                phase = Phase::SQUARE_DONE;
-                phaseAt = millis();
-            } else {
-                startSquareStep();
+// PCF8574(T) = 0x20 + A2A1A0, PCF8574A(T) = 0x38 + A2A1A0
+static bool pcfFind() {
+    if (i2cPresent(pcfAddr)) return true;
+    Serial.printf("[PCF] no answer at PCF_ADDR 0x%02X, scanning 0x20-0x27 and 0x38-0x3F...\n", PCF_ADDR);
+    const uint8_t bases[] = {0x20, 0x38};
+    for (uint8_t base : bases) {
+        for (uint8_t a = base; a < base + 8; a++) {
+            if (i2cPresent(a)) {
+                pcfAddr = a;
+                Serial.printf("[PCF] found at 0x%02X -> set PCF_ADDR to 0x%02X in board_pins.h\n", a, a);
+                return true;
             }
         }
-        break;
-    case Phase::SQUARE_DONE:
-        if (canMove && millis() - phaseAt >= SQUARE_PAUSE_MS) {
-            squareStep = 0;
-            startSquareStep();
-        }
-        break;
     }
+    return false;
 }
 
-static void handleSerial() {
-    while (Serial.available()) {
-        char c = Serial.read();
-        if (c == 'p') {
-            paused = !paused;
-            Serial.println(paused ? "[TEST] PAUSED after this move (send p to resume)" : "[TEST] resumed");
-        } else if (c == 'd') {
-            stopSquare(true);
-            setMotors(false);
-            Serial.println("[TEST] motors disabled (send e to enable)");
-        } else if (c == 'e') {
-            setMotors(true);
-            Serial.println("[TEST] motors enabled");
-        }
-    }
+// Quasi-bidirectional pins: writing 1 turns on the weak pull-up so the pin can be read.
+static bool pcfWrite(uint8_t value) {
+    Wire.beginTransmission(pcfAddr);
+    Wire.write(value);
+    return Wire.endTransmission() == 0;
+}
+
+// Returns false if the PCF does not answer.
+static bool pcfRead(uint8_t &value) {
+    if (Wire.requestFrom(pcfAddr, (uint8_t)1) != 1) return false;
+    value = Wire.read();
+    return true;
+}
+
+static bool switchClosed(uint8_t pcfValue, int i) {
+    return !(pcfValue & (1 << SWITCH_PCF_BIT[i])); // closed switch = 0
 }
 
 // ---------------------------------------------------------------------------
+
+static uint8_t lastPcf = 0xFF;
+static bool pcfOk = false;
+static bool lastGpio[GPIO_INPUT_COUNT];
+
+static const char *stateStr(bool closed) { return closed ? "CLOSED" : "open"; }
+
+static void printStatus() {
+    Serial.print("[STATE]");
+    if (pcfOk) {
+        for (int i = 0; i < SWITCH_COUNT; i++)
+            Serial.printf(" sw%d=%s", i + 1, stateStr(switchClosed(lastPcf, i)));
+        Serial.printf(" (raw 0x%02X)", lastPcf);
+    } else {
+        Serial.print(" PCF=absent");
+    }
+    for (size_t i = 0; i < GPIO_INPUT_COUNT; i++)
+        Serial.printf(" %s=%s", GPIO_INPUTS[i].name, stateStr(lastGpio[i]));
+    Serial.println();
+}
 
 void setup() {
     Serial.begin(115200);
-    delay(1000);
-    Serial.println("\n[TEST] Test 6: square + LiDAR LD06 obstacle stop + tirette");
-    Serial.println("[TEST] commands: p = pause/resume, d = disable motors, e = enable");
+    delay(2000);
+    Serial.println("\n[TEST] Test 8: PCF8574 switches + buttons + tirette");
 
-    pinMode(TIRETTE_PIN, INPUT_PULLUP);
-    lidarBegin();
-
-    steppersBegin();
-    leftWheel = connectStepperSlot(WHEEL_LEFT_SLOT);
-    rightWheel = connectStepperSlot(WHEEL_RIGHT_SLOT);
-    if (!leftWheel || !rightWheel) {
-        Serial.println("[TEST] ERROR: a wheel is not usable, check robot_config.h");
+    for (size_t i = 0; i < GPIO_INPUT_COUNT; i++) {
+        pinMode(GPIO_INPUTS[i].pin, INPUT_PULLUP);
+        lastGpio[i] = digitalRead(GPIO_INPUTS[i].pin) == LOW;
     }
-    if (leftWheel) leftWheel->setSpeedInHz(STEPPER_SLOTS[WHEEL_LEFT_SLOT].maxSpeedHz * WHEEL_SPEED_PERCENT / 100);
-    if (rightWheel) rightWheel->setSpeedInHz(STEPPER_SLOTS[WHEEL_RIGHT_SLOT].maxSpeedHz * WHEEL_SPEED_PERCENT / 100);
-    Serial.printf("[TEST] %.2f usteps/mm, side %.0f mm = %ld usteps, 90 deg = %ld usteps per wheel\n",
-                  stepsPerMm(), SQUARE_SIDE_MM, distanceToSteps(SQUARE_SIDE_MM), angleToSteps(90));
-    Serial.printf("[TEST] obstacle stop between %u and %u mm\n", (unsigned)LIDAR_MIN_MM, (unsigned)LIDAR_STOP_MM);
-    setMotors(true);
 
-    if (!tiretteIsInserted()) {
-        Serial.println("[TEST] insert the tirette...");
-        while (!tiretteDebounced()) {
-            if (ld06.readScan()) checkObstacle(); // keep the UART buffer empty while waiting
-            delay(1);
-        }
-    }
-    Serial.println("[TEST] tirette in place, pull it to start the square");
+    Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN); // default 100 kHz, required by the PCF8574
+    pcfOk = pcfFind() && pcfWrite(0xFF) && pcfRead(lastPcf);
+    if (pcfOk) Serial.printf("[PCF] using 0x%02X\n", pcfAddr);
+    else Serial.println("[PCF] not found on the bus: 3V3 on the PCF? SDA/SCL? run test 1");
+
+    printStatus();
+    Serial.println("[TEST] press the switches and buttons...");
 }
 
 void loop() {
-    // Read the UART on every pass: the buffer must never overflow
-    static uint32_t scans = 0;
-    if (ld06.readScan()) {
-        scans++;
-        checkObstacle();
+    static uint32_t lastPoll = 0, lastStatus = 0;
+    uint32_t now = millis();
+    if (now - lastPoll < POLL_PERIOD_MS) return;
+    lastPoll = now;
+
+    // PCF switches
+    uint8_t pcf;
+    bool ok = pcfRead(pcf);
+    if (ok != pcfOk) {
+        pcfOk = ok;
+        Serial.println(ok ? "[PCF] back on the bus" : "[PCF] lost (no answer)");
+        if (ok) pcfWrite(0xFF); // after a power loss the outputs restart at 0xFF anyway
+    }
+    if (ok && pcf != lastPcf) {
+        for (int i = 0; i < SWITCH_COUNT; i++) {
+            bool was = switchClosed(lastPcf, i), is = switchClosed(pcf, i);
+            if (was != is) Serial.printf("[PCF] switch%d (P%d) -> %s\n", i + 1, SWITCH_PCF_BIT[i], stateStr(is));
+        }
+        uint8_t unused = (pcf ^ lastPcf) & 0x07; // P0..P2 are not connected
+        if (unused) Serial.printf("[PCF] warning: unconnected pin P0..P2 changed, raw 0x%02X\n", pcf);
+        lastPcf = pcf;
     }
 
-    // Diagnostic every second. scans/s should be ~10; nearest = closest point beyond
-    // LIDAR_MIN_MM (0 = none). If nearest stays constant while nothing is around,
-    // the lidar sees the robot itself: raise LIDAR_MIN_MM.
-    static uint32_t lastDiag = 0;
-    if (millis() - lastDiag >= 1000) {
-        lastDiag = millis();
-        Serial.printf("[DIAG] tirette=%s run=%s step=%d/%d obst=%s nearest=%u mm @ %.0f deg scans/s=%lu crcFail=%u\n",
-                      tiretteDebounced() ? "in" : "out", running ? "on" : "off", squareStep, SQUARE_STEPS,
-                      obstacle ? "YES" : "no", nearestMm, nearestDeg, (unsigned long)scans,
-                      ld06.getChecksumFailCount());
-        scans = 0;
+    // ESP32 buttons + tirette
+    for (size_t i = 0; i < GPIO_INPUT_COUNT; i++) {
+        bool closed = digitalRead(GPIO_INPUTS[i].pin) == LOW;
+        if (closed != lastGpio[i]) {
+            Serial.printf("[GPIO] %s (GPIO%d) -> %s\n", GPIO_INPUTS[i].name, GPIO_INPUTS[i].pin, stateStr(closed));
+            lastGpio[i] = closed;
+        }
     }
 
-    handleSerial();
-
-    bool inserted = tiretteDebounced();
-    if (running && inserted) {
-        running = false;
-        stopSquare(false);
-        Serial.println("[TEST] tirette inserted -> robot stopped, pull it to restart");
-    } else if (!running && !inserted) {
-        running = true;
-        Serial.println("[TEST] tirette pulled -> square started");
+    if (now - lastStatus >= STATUS_PERIOD_MS) {
+        lastStatus = now;
+        printStatus();
     }
-
-    updateSquare();
 }

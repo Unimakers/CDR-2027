@@ -85,11 +85,12 @@ const uint8_t ACTUATOR_PCA_CHANNEL[PCA_CHANNEL_COUNT] = {1, 3, 5, 7, 0, 2, 4, 6,
 
 // ---------------------------------------------------------------------------
 // PCF8574T I/O expander ICM1: the 5 switch connectors "switch1".."switch5".
-// Address = 0x38 + (A2 A1 A0). A2 is tied to GND; A0/A1 have a 4.7k pull-down
-// and a solder jumper to 3V3: A0 = JP12, A1 = JP13 -> 0x38 with no jumper.
+// Address = 0x20 + (A2 A1 A0) (PCF8574T; a PCF8574AT would be 0x38 + A2A1A0).
+// A2 is tied to GND; A0/A1 have a 4.7k pull-down and a solder jumper to 3V3:
+// A0 = JP12, A1 = JP13 -> 0x20 with no jumper (seen by the I2C scan, test 1).
 // ~INT has a 4.7k pull-up (R37) but is not wired to the ESP32: the switches are polled.
 // ---------------------------------------------------------------------------
-#define PCF_ADDR 0x38
+#define PCF_ADDR 0x20
 #define PCF_INT_PIN -1 // not wired
 
 static_assert(PCF_ADDR != PCA_1_ADDR && PCF_ADDR != PCA_2_ADDR && PCF_ADDR != 0x70,

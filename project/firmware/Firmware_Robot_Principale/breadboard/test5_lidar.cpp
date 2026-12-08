@@ -7,7 +7,7 @@
 
 #include <Arduino.h>
 #include "config.h"
-#include "ld06.h"
+#include "ld06/ld06.h"
 
 // Global: the 2 scan buffers take ~38 kB, far too much for the stack
 LD06 ld06(Serial1, LD06_PWM_PIN);

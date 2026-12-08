@@ -1,4 +1,4 @@
-// TEST 6 C++: drive in a square, stop in front of an obstacle seen by the LiDAR LD06,
+﻿// TEST 6 C++: drive in a square, stop in front of an obstacle seen by the LiDAR LD06,
 // start with the tirette
 // RESULTS : N/A
 //
@@ -30,7 +30,7 @@
 
 #include <Arduino.h>
 #include "config.h"
-#include "ld06.h"
+#include "ld06/ld06.h"
 #include "steppers.h"
 
 #define WHEEL_DIAMETER_MM 68.0f   // TODO: measure on the robot
