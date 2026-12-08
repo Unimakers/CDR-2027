@@ -1,7 +1,8 @@
 ---
 layout: default
 title: Fabrication et assemblage
-nav_order: 6
+parent: Les PAMI
+nav_order: 4
 has_children: true
 ---
 
