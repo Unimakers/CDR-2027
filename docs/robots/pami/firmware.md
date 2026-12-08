@@ -2,7 +2,7 @@
 layout: default
 title: Firmware
 parent: Les PAMI
-nav_order: 3
+nav_order: 4
 ---
 
 # Firmware
