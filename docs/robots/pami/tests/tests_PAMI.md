@@ -2,7 +2,8 @@
 layout: default
 title: Tests PAMI
 parent: Tests et résultats
-nav_order: 2
+grand_parent: Les PAMI
+nav_order: 1
 ---
 
 # Tests PAMI
