@@ -6,4 +6,6 @@
 
 #include "board_pins.h"
 #include "robot_config.h"
+#include "actuators.h"
+#include "steppers.h"
 
