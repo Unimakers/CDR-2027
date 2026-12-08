@@ -2,7 +2,7 @@
 layout: default
 title: Firmware
 parent: Le Robot Principal
-nav_order: 4
+nav_order: 5
 ---
 
 # Firmware

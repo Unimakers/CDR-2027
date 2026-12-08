@@ -1,6 +1,6 @@
 ---
 layout: default
-title: "Les PAMI"
+title: "PAMI"
 parent: Documentation
 nav_order: 2
 ---
