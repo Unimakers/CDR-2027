@@ -1,7 +1,8 @@
 ---
 layout: default
-nav_order: 4
 title: Études et choix techniques
+parent: Les PAMI
+nav_order: 2
 ---
 
 # Études et choix techniques

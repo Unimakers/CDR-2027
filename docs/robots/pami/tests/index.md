@@ -3,7 +3,7 @@ layout: default
 title: Tests et résultats
 parent: Les PAMI
 grand_parent: Les Robots
-nav_order: 6
+nav_order: 7
 has_children: true
 ---
 
