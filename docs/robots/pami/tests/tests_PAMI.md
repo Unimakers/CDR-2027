@@ -84,7 +84,9 @@ nav_order: 1
 
 **Critère visé :** <5mm d'écart moyen en 15 passages
 
-**Méthode :** On effectue une série d'étape (avancer de x, tourner de y, reculer de z, tourner de n...) en partant du même point de départ (marqué à l'avance) et en marquant le point d'arrivé pour chaque essai. 
+**Méthode :** Effectuer une série d'étapes (avancer de x, tourner de y, reculer
+de z, tourner de n, etc.) en partant du même point de départ, marqué à l'avance.
+Marquer le point d'arrivée pour chaque essai.
 
 **Conditions :** Température ambiante, surface de partie (vinyle de table de match).
 

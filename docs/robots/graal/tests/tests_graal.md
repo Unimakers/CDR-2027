@@ -6,7 +6,7 @@ grand_parent: Le Graal
 nav_order: 6
 ---
 
-# Tests robot principal
+# Tests Graal
 
 ## Synthèse
 

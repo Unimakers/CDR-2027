@@ -2,6 +2,8 @@
 
 #include <FastAccelStepper.h>
 
+extern float angle;
+
 float DistanceToStep(float distanceMm);
 float StepToDistance(float step);
 float AngleToStep(float angleDeg);
