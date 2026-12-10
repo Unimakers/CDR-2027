@@ -34,13 +34,12 @@ void turn(float angle) // Rotation prenant en compte l'inversion des moteurs (an
   WaitForMotors();
 }
 
-float setAngle(float start_angleDeg, float wanted_angleDeg)
+void setAngle(float wanted_angleDeg)
 {
-    float angle = wanted_angleDeg - start_angleDeg;
-    turn(angle);
-    return updateAngle(start_angleDeg, angle);
+    const float turnAngleDeg = wanted_angleDeg - angle;
+    turn(turnAngleDeg);
+    angle = updateAngle(angle, turnAngleDeg);
 }
-
 
 
 
