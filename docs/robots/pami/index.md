@@ -21,6 +21,6 @@ Bien que généralement moins impressionnant que le robot principal, les PAMI so
 |---|---|---|---|
 | Mécanique / CAO | … | … | Conception, impression, assemblage |
 | Électronique | … | … | Schéma, câblage, PCB |
-| Logiciel / firmware | … | … | Code embarqué, tests logiciels |
+| Logiciel / firmware | … | [Emrick PETIT](../../journal/Emrick_Petit/index.md) | Code embarqué, tests logiciels |
 | Coordination documentation | … | … | Cohérence du site, structure, relecture finale |
 | Coordination / planning | … | … | Suivi des délais, animation des réunions |

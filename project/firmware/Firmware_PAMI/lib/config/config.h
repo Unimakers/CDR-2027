@@ -38,6 +38,8 @@ const float stepsPerWheelRevolution = MOTOR_STEPS_PER_REV * MICROSTEPS * GEAR_RA
 
 // PIN tirette
 #define TIRETTE_PIN 9
+#define TIRETTE_INSERTED_STATE LOW
+#define TIRETTE_REMOVED_STATE HIGH
 
 #define SWITCH_PIN 8
 

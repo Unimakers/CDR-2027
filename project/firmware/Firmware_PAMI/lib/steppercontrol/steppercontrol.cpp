@@ -3,6 +3,7 @@
 #include <FastAccelStepper.h>
 #include <TMCStepper.h>
 #include <Wire.h>
+#include <math.h>
 
 // Bibliothèques créées
 #include <config.h>
@@ -36,12 +37,32 @@ void turn(float angle) // Rotation prenant en compte l'inversion des moteurs (an
 
 void setAngle(float wanted_angleDeg)
 {
-    const float turnAngleDeg = wanted_angleDeg - angle;
+    float turnAngleDeg = wanted_angleDeg - angle;
     turn(turnAngleDeg);
     angle = updateAngle(angle, turnAngleDeg);
 }
 
+void goTo(float wanted_x, float wanted_y)
+{
+  // Défini la distance linéaire à parcourir
+  float dx = wanted_x - x;
+  float dy = wanted_y - y;
+  float distanceToGo = sqrt(dx * dx + dy* dy);
 
+  // Défini l'angle de rotation par rapport à l'angle de départ
+  float targetAngleDeg = atan2f(dy, dx) * 180 / PI;
+  float turnAngleDeg = targetAngleDeg - angle;
+
+  if (turnAngleDeg > 180) turnAngleDeg -= 360;
+  if (turnAngleDeg < -180) turnAngleDeg += 360;
+
+  turn(-turnAngleDeg);
+  angle = updateAngle(angle, turnAngleDeg);
+
+  go(distanceToGo);
+  x = update_x(x, angle, distanceToGo);
+  y = update_y(y, angle, distanceToGo);
+}
 
 // En cours de travail - Ne pas toucher à moins d'être sûr de ce qu'on fait
 

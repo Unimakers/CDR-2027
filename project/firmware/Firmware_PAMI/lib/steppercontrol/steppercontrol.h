@@ -9,4 +9,5 @@ extern FastAccelStepper *rightmotor;
 void WaitForMotors();
 void go(float distanceMm);
 void turn(float angle);
-float setAngle(float start_angleDeg, float wanted_angleDeg);
+void setAngle(float wanted_angleDeg);
+void goTo(float wanted_x, float wanted_y);

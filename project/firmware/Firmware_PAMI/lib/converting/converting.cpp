@@ -29,12 +29,14 @@ float AngleToStep(float angleDeg)  // converti un angle (en degré) en Steps
 
 float update_x(float x, float angleDeg, float distanceMm)
 {
-    return lround(x + cos(angleDeg)*distanceMm);
+    const float angleRad = angleDeg * (PI / 180.0f);
+    return x + cosf(angleRad) * distanceMm;
 }
 
-float uptade_y(float y, float angleDeg, float distanceMm)
+float update_y(float y, float angleDeg, float distanceMm)
 {
-    return lround(y + sin(angleDeg)*distanceMm);
+    const float angleRad = angleDeg * (PI / 180.0f);
+    return y + sinf(angleRad) * distanceMm;
 }
 
 float updateAngle(float starting_angleDeg, float turn_angleDeg)

@@ -1,43 +1,59 @@
 # Configuration
 
-Toute la configuration matérielle du robot est centralisée dans **`src/Config.h`**.
-C'est le seul fichier à modifier pour adapter le firmware à votre câblage.
-
-> Les valeurs marquées `// TODO` doivent impérativement être renseignées avant utilisation.
+Toute la configuration matérielle centrale du PAMI est définie dans [`lib/config/config.h`](../lib/config/config.h).
+Ce fichier doit être utilisé comme référence lors des essais et des modifications du câblage.
 
 ---
 
 ## Broches moteurs
 
 ```cpp
-#define LEFT_STEP_PIN     // TODO : GPIO branché sur STEP du TMC2209 gauche
-#define LEFT_DIR_PIN      // TODO : GPIO branché sur DIR du TMC2209 gauche
-#define RIGHT_STEP_PIN    // TODO
-#define RIGHT_DIR_PIN    // TODO
+// PIN moteurs pas-à-pas
+#define RIGHT_STEP_PIN 1
+#define LEFT_STEP_PIN 4
+
+#define RIGHT_DIR_PIN 2
+#define LEFT_DIR_PIN 3
+
+// PIN activation des moteurs pas-à-pas
+#define ENABLE_PIN 7
+
+// Si un moteur tourne dans le sens inverse, mettre sur "true"
+#define LEFT_MOTOR_INVERTED  true
+#define RIGHT_MOTOR_INVERTED false
 ```
 
-Si un moteur tourne dans le mauvais sens, passer son flag à `true` :
+| Fonction | Constante | GPIO configurée |
+|----------|-----------|-----------------|
+| STEP moteur droit | `RIGHT_STEP_PIN` | 1 |
+| STEP moteur gauche | `LEFT_STEP_PIN` | 4 |
+| DIR moteur droit | `RIGHT_DIR_PIN` | 2 |
+| DIR moteur gauche | `LEFT_DIR_PIN` | 3 |
+| ENABLE des moteurs | `ENABLE_PIN` | 7 |
 
-```cpp
-#define LEFT_MOTOR_INVERTED   false
-#define RIGHT_MOTOR_INVERTED  false
-```
+Le moteur gauche tourne donc dans le sens inverse par rapport au moteur droit dans les fonctions de déplacement. Modifier uniquement ces constantes si les essais montrent que le sens réel est incorrect.
 
 ---
 
 ## Géométrie du robot
 
 ```cpp
-#define WHEEL_DIAMETER_MM    60.0f   // Diamètre extérieur des roues en mm
-#define WHEEL_BASE_MM        200.0f  // Distance entre les deux points de contact
-#define MOTOR_STEPS_PER_REV  200     // Pas complets par tour moteur (moteur 1.8°)
-#define MICROSTEPS           16      // Diviseur de microstepping du TMC2209
-#define GEAR_RATIO           1.0f    // 1.0 = pas de réducteur
+// Pour les déplacements linéaires
+#define WHEEL_DIAMETER_MM    60.6f   // Diamètre extérieur des roues (en mm)
+#define MICROSTEPS           16      // Microstepping réglé sur le TMC2209
+#define GEAR_RATIO           1.0f    // 1.0 = pas de réduction
+#define MOTOR_STEPS_PER_REV  200     // Pas par tour de moteur (1.8 deg/pas motor)
+
+// Pour les rotations et virages
+#define WHEEL_BASE_MM 91.45f  // Distance entre les deux points de contact des roues (en mm)
 ```
 
-Ces valeurs permettent au firmware de convertir des distances en mm en nombre de pas moteur. Elles doivent correspondre à la mécanique réelle du robot.
+Ces valeurs permettent au firmware de convertir les millimètres en pas moteur et les angles en rotations.
 
-**Vérification rapide :** demander au robot de faire `robot.go(500)` et mesurer la distance parcourue. Si elle ne correspond pas, ajuster `WHEEL_DIAMETER_MM`.
+[À confirmer] Le diamètre des roues doit être mesuré sur le PAMI réel.
+[À confirmer] `WHEEL_BASE_MM` doit correspondre à l'entraxe réellement utilisé pour les essais.
+
+**Vérification rapide :** appeler `go(500)` depuis `loop()`, mesurer la distance réelle parcourue, puis ajuster `WHEEL_DIAMETER_MM` si nécessaire. Vérifier également `WHEEL_BASE_MM` lors des rotations sur place.
 
 ### Microstepping TMC2209
 
@@ -51,80 +67,93 @@ La valeur de `MICROSTEPS` doit correspondre aux niveaux MS1/MS2 envoyés au driv
 | 1   | 1   | **1/16** ← valeur par défaut |
 
 ```cpp
-#define TMC2209_MS1_VALUE  true   // HIGH pour 1/16
-#define TMC2209_MS2_VALUE  true   // HIGH pour 1/16
+#define MICROSTEPS           16      // Microstepping réglé sur le TMC2209
+#define TMC2209_MS1_VALUE  HIGH      // HIGH pour 1/16
+#define TMC2209_MS2_VALUE  HIGH      // HIGH pour 1/16
 ```
----
 
-```cpp
+[À confirmer] `MICROSTEPS` doit correspondre aux niveaux `TMC2209_MS1_VALUE` et `TMC2209_MS2_VALUE`.
 
-// PIN des servomoteurs
-#define SERVO1 4
-#define SERVO2 5
-
-
-// PIN activation élec
-#define ENABLE_PIN 8
-
-// PIN tirette
-#define TIRETTE_PIN 10
-
-#define SWITCH_PIN 9
-
-// PIN du télémètre à ultrason
-#define TRIGER_PIN 7
-#define ECHO_PIN 6
-#define S_ITERATIONS 5
-
-// intervalles
-#define SONAR_PING_INTERVAL 33
-```
+Selon les niveaux habituels du TMC2209, `HIGH/HIGH` correspond à 1/16 microstepping. Cette valeur doit correspondre à `MICROSTEPS`.
 
 ---
 
 ## Vitesses et accélérations
 
 ```cpp
-// Déplacements droits
-#define DEFAULT_SPEED_MM_S       300.0f   // Vitesse normale en mm/s
-#define DEFAULT_ACCEL_MM_S2      500.0f   // Accélération en mm/s²
-
-// Rotations
-#define DEFAULT_TURN_SPEED_DEG_S   90.0f  // Vitesse de rotation en °/s
-#define DEFAULT_TURN_ACCEL_DEG_S2 180.0f  // Accélération en °/s²
-
-// Séquence datum (contact avec la bordure)
-#define DATUM_SPEED_MM_S   80.0f
-#define DATUM_ACCEL_MM_S2  100.0f
+#define STEPPER_SPEED_HZ       5000  // Vitesse des moteurs pas-à-pas en Hz
+#define STEPPER_ACCELERATION   2000  // Accélération des moteurs pas-à-pas
 ```
 
-Augmenter la vitesse si le robot est trop lent, la diminuer si les moteurs perdent des pas (bruits de claquement, trajectoire imprécise).
----
-
-## Boutons et tirette
-
-```cpp
-#define COLOR_SWITCH_PIN  -1  // TODO : sélecteur de couleur
-#define INIT_BUTTON_PIN   -1  // TODO : bouton d'initialisation
-#define TIRETTE_PIN       -1  // TODO : contact de départ
-
-#define BUTTON_ACTIVE_LOW  true   // LOW = bouton enfoncé (avec pull-up)
-
-#define COLOR_SWITCH_YELLOW_STATE  LOW   // État du GPIO pour l'équipe Jaune
-#define COLOR_SWITCH_BLUE_STATE    HIGH  // État du GPIO pour l'équipe Bleue
-
-#define TIRETTE_INSERTED_STATE  LOW   // Tirette insérée = contact fermé = LOW
-#define TIRETTE_REMOVED_STATE   HIGH  // Tirette retirée = contact ouvert = HIGH
-```
-
-Tous les boutons utilisent `INPUT_PULLUP`. Adapter `COLOR_SWITCH_YELLOW_STATE` selon le câblage réel.
+Ces constantes sont utilisées par les deux moteurs dans `setup()`. Réduire la vitesse ou l'accélération si les moteurs perdent des pas.
 
 ---
 
-## Autres paramètres
+## Tirette et entrée externe
+
+| Élément | Constante | GPIO/état |
+|---------|-----------|-----------|
+| Tirette | `TIRETTE_PIN` | 9 |
+| Aimant inséré | `TIRETTE_INSERTED_STATE` | `LOW` |
+| Aimant retiré | `TIRETTE_REMOVED_STATE` | `HIGH` |
+| Entrée externe | `SWITCH_PIN` | 8 |
+
+La broche de la tirette est configurée en `INPUT_PULLUP`.
 
 ```cpp
-#define MATCH_DURATION_MS  100000UL  // Durée du match : 100 secondes
-
-#define DEBUG_SERIAL  true  // false = désactive tous les logs Serial
+#define TIRETTE_PIN               9
+#define TIRETTE_INSERTED_STATE    LOW
+#define TIRETTE_REMOVED_STATE     HIGH
 ```
+
+Au démarrage, le firmware attend `LOW` pour commencer l'initialisation, puis attend `HIGH` avant d'autoriser `loop()` à s'exécuter. Ces états correspondent à l'utilisation d'un aimant sur l'interrupteur configuré.
+
+Le symbole `SWITCH_PIN` vaut 8 mais n'est pas utilisé directement par `setup()` ou `loop()` dans le firmware actuel.
+
+---
+
+## Servomoteurs
+
+```cpp
+#define CATAPULT_PIN 5
+#define SWORD_PIN    6
+```
+
+- `SWORD_PIN` est utilisé par `src/main.cpp`, connecté au servo de l'épée, à 50 Hz.
+- `CATAPULT_PIN` est défini mais n'est pas utilisé directement dans le firmware actuel.
+- [À confirmer] La broche du servo de catapulte `CATAPULT_PIN` n'est pas utilisée dans `src/main.cpp` actuellement.
+
+---
+
+## Télémètre à ultrason
+
+| Élément | Constante | Valeur |
+|---------|-----------|--------|
+| Signal de déclenchement | `TRIGER_PIN` | 44 |
+| Réception Echo | `ECHO_PIN` | 43 |
+| Intervalle de mesure | `SONAR_PING_INTERVAL` | 33 |
+
+[À confirmer] Le télémètre n'est pas intégré à une logique d'arrêt ou d'évitement dans `loop()` actuellement.
+
+---
+
+## Position initiale
+
+```cpp
+#define START_X      0.0f  // Position X initiale (mm)
+#define START_Y      0.0f  // Position Y initiale (mm)
+#define START_ANGLE  0.0f  // Orientation initiale (degrés)
+```
+
+Ces coordonnées sont utilisées par `converting.cpp` pour initialiser `x`, `y` et `angle`.
+
+---
+
+## Durée du match
+
+```cpp
+// À utiliser ultérieurement
+#define MATCH_DURATION_MS 100000UL  // Durée du match : 100 secondes
+```
+
+Cette constante n'est pas encore déclarée dans `lib/config/config.h`, mais elle est conservée pour une logique future de durée maximale du match.
