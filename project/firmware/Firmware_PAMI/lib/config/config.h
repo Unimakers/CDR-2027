@@ -50,6 +50,9 @@ const float stepsPerWheelRevolution = MOTOR_STEPS_PER_REV * MICROSTEPS * GEAR_RA
 // intervalles
 #define SONAR_PING_INTERVAL 33
 
+// PIN de la LED de l'ESP
+#define LED_PIN 21
+
 // Coordonées de départ
 #define START_X 0.0f // (mm)
 #define START_Y 0.0f // (mm)

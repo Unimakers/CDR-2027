@@ -37,8 +37,8 @@ void turn(float angle) // Rotation prenant en compte l'inversion des moteurs (an
 
 void setAngle(float wanted_angleDeg)
 {
-    float turnAngleDeg = wanted_angleDeg - angle;
-    turn(turnAngleDeg);
+    float turnAngleDeg = updateAngle(0, wanted_angleDeg - angle);
+    turn(-turnAngleDeg);
     angle = updateAngle(angle, turnAngleDeg);
 }
 
@@ -51,13 +51,7 @@ void goTo(float wanted_x, float wanted_y)
 
   // Défini l'angle de rotation par rapport à l'angle de départ
   float targetAngleDeg = atan2f(dy, dx) * 180 / PI;
-  float turnAngleDeg = targetAngleDeg - angle;
-
-  if (turnAngleDeg > 180) turnAngleDeg -= 360;
-  if (turnAngleDeg < -180) turnAngleDeg += 360;
-
-  turn(-turnAngleDeg);
-  angle = updateAngle(angle, turnAngleDeg);
+  setAngle(targetAngleDeg);
 
   go(distanceToGo);
   x = update_x(x, angle, distanceToGo);

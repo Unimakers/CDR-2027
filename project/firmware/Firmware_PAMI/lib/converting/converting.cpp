@@ -41,5 +41,8 @@ float update_y(float y, float angleDeg, float distanceMm)
 
 float updateAngle(float starting_angleDeg, float turn_angleDeg)
 {
-    return lround(starting_angleDeg + turn_angleDeg);
+    float updatedAngle = fmodf(lroundf(starting_angleDeg + turn_angleDeg), 360.0f);
+    if (updatedAngle > 180) updatedAngle -= 360;
+    if (updatedAngle < -180) updatedAngle += 360;
+    return updatedAngle;
 }

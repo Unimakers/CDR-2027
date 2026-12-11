@@ -1,22 +1,25 @@
 #pragma once
 
 #include <Arduino.h>
+#include <FastAccelStepper.h>
 
-class Status {
+//Blibliothèques créées
+#include <tirette.h>
+#include <config.h>
+#include <steppercontrol.h>
+
+class status {
 public:
-  void initializing()
-  {
-    Serial.println("Initializing...");
+  void awaitingtirette();
+  void awaitingstartmatch();
+  void initialized();
+  void error(const char* message);
 
-  }
-  void initialized()
+  class initializing
   {
-    Serial.printf("Initialised");
-  }
-  void error()
-  {
-    Serial.println("Erreur");
-  }
-
+  public:
+    void swordInit();
+    void catapultInit();
+    void stepperInit();
+  };
 };
-

@@ -31,20 +31,23 @@ Ce guide décrit l'installation du firmware, le démarrage d'un PAMI et les empl
 
 - Le XIAO ESP32-S3 s'alimente via USB (programmation) ou via sa broche 5V (en autonomie)
 - Les TMC2209 ont leur propre alimentation moteur (24V recommandé)
-- Le RPLidar s'alimente en 5V (vérifier la tension admissible)
+- Le télémètre ultrason se branche en respectant les tensions indiquées dans sa documentation.
 
 ### Connexions à configurer
 
-Toutes les broches et les constantes mécaniques sont centralisées dans [`lib/config/config.h`](../lib/config/config.h). Vérifier particulièrement les valeurs ci-dessous avant un essai.
+Toutes les broches et les constantes mécaniques sont centralisées dans [`lib/config/config.h`](../lib/config/config.h). Le projet PlatformIO cible le Seeed XIAO ESP32-S3. Vérifier particulièrement les valeurs ci-dessous avant un essai.
 
 | Signal | Broche ESP32-S3 | Remarque |
 |--------|-----------------|----------|
-| Moteur gauche STEP | `LEFT_STEP_PIN` | Impulsion de pas |
-| Moteur gauche DIR | `LEFT_DIR_PIN` | Direction |
-| Moteur droit STEP | `RIGHT_STEP_PIN` | |
-| Moteur droit DIR | `RIGHT_DIR_PIN` | |
-| Sélecteur/détection externe | `SWITCH_PIN` | [À confirmer] Selon l'usage du PAMI |
-| Tirette | `TIRETTE_PIN` | Entrée avec pull-up interne |
+| Moteur gauche STEP / DIR | `LEFT_STEP_PIN` / `LEFT_DIR_PIN` | GPIO 4 / GPIO 3 |
+| Moteur droit STEP / DIR | `RIGHT_STEP_PIN` / `RIGHT_DIR_PIN` | GPIO 1 / GPIO 2 |
+| Activation des moteurs | `ENABLE_PIN` | GPIO 7 |
+| Tirette | `TIRETTE_PIN` | GPIO 9, entrée avec pull-up interne |
+| Servo de l'épée | `SWORD_PIN` | GPIO 6 |
+| Servo de la catapulte | `CATAPULT_PIN` | GPIO 5, initialisation non appelée actuellement |
+| LED d'état | `LED_PIN` | GPIO 21 |
+| Télémètre ultrason | `TRIGER_PIN` / `ECHO_PIN` | GPIO 44 / GPIO 43, non utilisé dans la séquence active |
+| Entrée externe | `SWITCH_PIN` | GPIO 8, non utilisée actuellement |
 
 ---
 
@@ -67,31 +70,26 @@ Raccourci clavier : `Ctrl+Alt+U` pour uploader directement.
 Le programme entre dans `setup()` une seule fois, dans [`src/main.cpp`](../src/main.cpp), après chaque démarrage ou remise sous tension.
 
 1. Le port série est ouvert à 115200 bauds.
-2. La broche `TIRETTE_PIN` est configurée en entrée avec résistance de rappel interne (`INPUT_PULLUP`).
-3. Le firmware attend que la tirette passe à `TIRETTE_INSERTED_STATE` (niveau bas par défaut). Cela correspond à l'insertion de l'aimant.
-4. Pendant cette attente, le robot ne doit pas bouger.
-5. `Status::initializing()` affiche « Initializing... » sur le port série.
-6. Le servo de l'épée est relié à `SWORD_PIN`, réglé à 50 Hz et placé à sa position centrale (`90` degrés).
-7. Le moteur pas-à-pas engine est initialisé.
-8. Les moteurs gauche et droit sont reliés à leurs broches STEP avec le moteur RMT de l'ESP32-S3.
-9. Si une connexion échoue, `Status::error()` affiche « Erreur » puis le programme reste bloqué dans une boucle infinie.
-10. Les broches DIR et ENABLE sont configurées.
-11. La vitesse est fixée à `STEPPER_SPEED_HZ` et l'accélération à `STEPPER_ACCELERATION`.
-12. Les sorties des deux moteurs sont activées.
-13. Le firmware affiche « Remove the magnet to start. » puis attend que la tirette passe à `TIRETTE_REMOVED_STATE` (niveau haut par défaut).
-14. Une fois l'aimant retiré, `setup()` se termine et `loop()` commence.
+2. Le programme attend l'ouverture du port série, au maximum 1,5 seconde.
+3. `LED_BUILTIN` et `TIRETTE_PIN` sont configurées en sortie et en entrée avec pull-up. La LED d'état est éteinte.
+4. Le firmware attend l'insertion de la tirette (`TIRETTE_INSERTED_STATE`, `LOW`). L'attente valide l'état deux fois, avec 30 ms entre les lectures.
+5. Après insertion, la LED d'état s'allume et `initialize.swordInit()` règle le servo de l'épée à 50 Hz, le teste et le place d'abord à 0°, puis à 90°.
+6. `initialize.stepperInit()` initialise le moteur FastAccelStepper et connecte les moteurs gauche et droit aux broches STEP avec le pilote RMT.
+7. Les broches DIR et ENABLE sont configurées, la vitesse et l'accélération viennent de `STEPPER_SPEED_HZ` et `STEPPER_ACCELERATION`, puis les sorties moteurs sont activées.
+8. Si un moteur ne se connecte pas, `state.error()` affiche le message et fait clignoter la LED dans une boucle bloquante.
+9. Le firmware attend le retrait de la tirette (`TIRETTE_REMOVED_STATE`, `HIGH`), toujours avec validation de l'état. La LED d'état s'éteint alors et `setup()` se termine.
+10. `loop()` commence et exécute la séquence de déplacements `goTo()` et les commandes du servo de l'épée.
+
+La routine `initialize.catapultInit()` existe, mais `setup()` ne l'appelle pas. Le télémètre ultrason est également instancié, mais n'est pas lu dans la séquence active.
 
 ### Séquence pratique pour un match
 
-1. Mettre le PAMI hors tension ou redémarrer sa carte.
-2. Vérifier que l'aimant est absent au démarrage.
-3. Allumer le PAMI.
-4. Attendre que le message « Place the magnet to initialize. » soit visible.
-5. Poser l'aimant.
-6. Attendre que « Remove the magnet to start. » soit affiché.
-7. Retirer l'aimant pour lancer `loop()`.
+1. Redémarrer la carte.
+2. Insérer l'aimant dans la tirette pour permettre l'initialisation.
+3. Attendre le message de retrait de la tirette.
+4. Retirer l'aimant au signal pour lancer `loop()`.
 
-Les mouvements exécutés dans `loop()` sont des exemples actuels : aller en `(300, 0)`, puis `(0, 200)`, puis `(0, 0)`, avec une pause de deux secondes entre chaque cible.
+Les cibles actuellement exécutées par `loop()` sont `(300, 0)`, `(300, 200)`, `(0, 0)`, `(450, 150)`, `(200, 310)`, puis `(0, 0)`, avec une pause de 500 ms entre les mouvements. Les coordonnées suivies par le firmware sont des estimations issues des déplacements commandés, pas des mesures par retour capteur.
 
 ---
 
@@ -104,8 +102,8 @@ Les mouvements exécutés dans `loop()` sont des exemples actuels : aller en `(3
 | Conversion millimètres/pas, coordonnées et angle | [`lib/converting/converting.cpp`](../lib/converting/converting.cpp), [`lib/converting/converting.h`](../lib/converting/converting.h) |
 | Broches, vitesses, accélérations et géométrie | [`lib/config/config.h`](../lib/config/config.h) |
 | Détection de l'insertion/retrait de la tirette | [`lib/tirette/tirette.cpp`](../lib/tirette/tirette.cpp), [`lib/tirette/tirette.h`](../lib/tirette/tirette.h) |
-| Messages d'état | [`lib/monitoring/monitoring.h`](../lib/monitoring/monitoring.h) |
-| Détection ultrason | [`lib/detection/detection.cpp`](../lib/detection/detection.cpp), [`lib/detection/detection.h`](../lib/detection/detection.h) |
+| Messages d'état et initialisation des périphériques | [`lib/monitoring/monitoring.h`](../lib/monitoring/monitoring.h), [`lib/monitoring/monitoring.cpp`](../lib/monitoring/monitoring.cpp) |
+| Objet du télémètre ultrason | [`lib/detection/detection.cpp`](../lib/detection/detection.cpp), [`lib/detection/detection.h`](../lib/detection/detection.h) |
 
 Fonctions de déplacement les plus utilisées :
 

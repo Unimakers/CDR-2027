@@ -11,7 +11,9 @@ void waitForTiretteState(uint8_t wantedState)
     {
       delay(30);
       if (digitalRead(TIRETTE_PIN) == wantedState)
+      {
         return;
+      }
     }
     else
     {

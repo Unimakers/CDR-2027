@@ -5,21 +5,14 @@ Cette bibliothèque prépare l'utilisation d'un télémètre à ultrason.
 - Déclaration : [`lib/detection/detection.h`](../lib/detection/detection.h)
 - Implémentation : [`lib/detection/detection.cpp`](../lib/detection/detection.cpp)
 
-## Objet global
+## Objet
 
-`Ultrasonic detector(TRIGER_PIN, ECHO_PIN);`
+`detection.cpp` construit l'objet global `Ultrasonic detector(TRIGER_PIN, ECHO_PIN)`. Les broches sont définies dans `config.h` :
 
-Les broches utilisées sont définies dans `config.h` :
-
-- `TRIGER_PIN`
-- `ECHO_PIN`
-
-## Utilisation prévue
-
-Une lecture peut être obtenue avec `detector.read()`. Dans `src/main.cpp`, plusieurs lignes relatives à cette détection sont actuellement commentées.
+La bibliothèque `Ultrasonic` fournit l'interface de lecture du capteur. Toutefois, `detection.h` ne déclare pas actuellement `detector` avec `extern`; l'objet n'est donc pas exposé par cet en-tête aux autres fichiers.
 
 ## État
 
-La bibliothèque est présente et compilée, mais elle n'est pas encore intégrée au processus de mouvement actif du PAMI.
+L'objet est construit et compilé, mais aucune lecture n'est effectuée dans la séquence active de `src/main.cpp`. La détection ultrason n'interrompt ni ne modifie les déplacements.
 
-[À confirmer] L'unité de mesure retournée par `Ultrasonic::read()` doit être vérifiée selon les réglages utilisés.
+[À confirmer] Avant d'utiliser les mesures, exposer l'objet dans l'en-tête et vérifier l'unité renvoyée par `Ultrasonic::read()` avec la version de la bibliothèque installée.

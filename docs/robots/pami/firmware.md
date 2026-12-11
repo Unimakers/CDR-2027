@@ -28,4 +28,4 @@ nav_order: 5
 > Le projet se développe avec VSCode et PlatformIO : la procédure pour compiler
 > et téléverser est dans le README du dossier firmware.
 
-[📁 Code du firmware]({{ site.gh_edit_repository }}/tree/main/project/firmware){: .btn }
+[📁 Code du firmware](https://github.com/Unimakers/CDR-2027/tree/main/project/firmware/Firmware_PAMI){: .btn }

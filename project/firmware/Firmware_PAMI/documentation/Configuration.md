@@ -112,6 +112,16 @@ Le symbole `SWITCH_PIN` vaut 8 mais n'est pas utilisé directement par `setup()`
 
 ---
 
+## LED d'état
+
+```cpp
+#define LED_PIN 21
+```
+
+Cette broche est pilotée par le module `monitoring` pendant les attentes de la tirette et en cas d'erreur. Le code configure également `LED_BUILTIN` en sortie dans `setup()`.
+
+---
+
 ## Servomoteurs
 
 ```cpp
@@ -120,8 +130,7 @@ Le symbole `SWITCH_PIN` vaut 8 mais n'est pas utilisé directement par `setup()`
 ```
 
 - `SWORD_PIN` est utilisé par `src/main.cpp`, connecté au servo de l'épée, à 50 Hz.
-- `CATAPULT_PIN` est défini mais n'est pas utilisé directement dans le firmware actuel.
-- [À confirmer] La broche du servo de catapulte `CATAPULT_PIN` n'est pas utilisée dans `src/main.cpp` actuellement.
+- `CATAPULT_PIN` est défini et une initialisation existe dans `monitoring.cpp`, mais elle n'est pas appelée par `setup()` actuellement.
 
 ---
 
@@ -133,7 +142,7 @@ Le symbole `SWITCH_PIN` vaut 8 mais n'est pas utilisé directement par `setup()`
 | Réception Echo | `ECHO_PIN` | 43 |
 | Intervalle de mesure | `SONAR_PING_INTERVAL` | 33 |
 
-[À confirmer] Le télémètre n'est pas intégré à une logique d'arrêt ou d'évitement dans `loop()` actuellement.
+L'objet `detector` est construit dans `lib/detection/detection.cpp`, mais aucune lecture du télémètre n'est utilisée dans la séquence active de `loop()`. `SONAR_PING_INTERVAL` est défini dans `config.h`, mais n'est pas utilisé par le code actuel.
 
 ---
 

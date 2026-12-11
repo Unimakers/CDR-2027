@@ -37,7 +37,7 @@ const StepperSlot STEPPER_SLOTS[STEPPER_SLOT_COUNT] = {
 // ---------------------------------------------------------------------------
 // Wheels: always on slots 0 and 1. Slots 2..3 are free for actuators.
 // ---------------------------------------------------------------------------
-#define WHEEL_LEFT_SLOT 2
+#define WHEEL_LEFT_SLOT 0
 #define WHEEL_RIGHT_SLOT 3
 
 //static_assert(WHEEL_LEFT_SLOT == 0 || WHEEL_LEFT_SLOT == 1, "WHEEL_LEFT_SLOT must be 0 or 1");
