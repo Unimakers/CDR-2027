@@ -5,14 +5,19 @@ Cette bibliothèque prépare l'utilisation d'un télémètre à ultrason.
 - Déclaration : [`lib/detection/detection.h`](../lib/detection/detection.h)
 - Implémentation : [`lib/detection/detection.cpp`](../lib/detection/detection.cpp)
 
-## Objet
+## Détection d'obstacle
 
-`detection.cpp` construit l'objet global `Ultrasonic detector(TRIGER_PIN, ECHO_PIN)`. Les broches sont définies dans `config.h` :
+`detection.cpp` construit le télémètre ultrason `detector`. Les broches sont définies dans `config.h`.
+`updateObstacleState()` lit la distance en centimètres (`Ultrasonic::read()` utilise cette unité par défaut) et renvoie un `ObstacleState` :
 
-La bibliothèque `Ultrasonic` fournit l'interface de lecture du capteur. Toutefois, `detection.h` ne déclare pas actuellement `detector` avec `extern`; l'objet n'est donc pas exposé par cet en-tête aux autres fichiers.
+| Distance | État |
+| --- | --- |
+| Plus de 30 cm | `ObstacleState::Clear` |
+| De 10 à 30 cm inclus | `ObstacleState::Close` |
+| Moins de 10 cm | `ObstacleState::Stop` |
 
-## État
+La bibliothèque renvoie aussi 0 lorsqu'elle ne reçoit pas d'écho ; cette valeur est traitée comme `Clear`.
 
-L'objet est construit et compilé, mais aucune lecture n'est effectuée dans la séquence active de `src/main.cpp`. La détection ultrason n'interrompt ni ne modifie les déplacements.
+Exemple : `ObstacleState state = updateObstacleState();`
 
-[À confirmer] Avant d'utiliser les mesures, exposer l'objet dans l'en-tête et vérifier l'unité renvoyée par `Ultrasonic::read()` avec la version de la bibliothèque installée.
+L'état est utilisé par `go()` pour adapter les translations. Les rotations ne sont pas affectées.

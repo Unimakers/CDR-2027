@@ -1,5 +1,25 @@
 #pragma once
 
+/*
+Identification PAMI
+Cette partie permet de définir le numéro de PAMI et les coordonnees de départ.
+Les valeurs a zero sont provisoires et restent a renseigner.
+*/
+#define N_PAMI 1 // A changer en fonction du numéro du PAMI
+
+struct coordinates
+{
+  float x;
+  float y;
+  float angle;
+};
+
+void defStart(coordinates& startingCoordinates);
+
+
+/*-----------------------------------------------------------------------------------------------------------------------*/
+
+
 // PIN moteurs pas-à-pas
 #define RIGHT_STEP_PIN 1
 #define LEFT_STEP_PIN 4
@@ -41,7 +61,10 @@ const float stepsPerWheelRevolution = MOTOR_STEPS_PER_REV * MICROSTEPS * GEAR_RA
 #define TIRETTE_INSERTED_STATE LOW
 #define TIRETTE_REMOVED_STATE HIGH
 
+// PIN switch sélecteur d'équipe
 #define SWITCH_PIN 8
+#define YELLOW_TEAM HIGH // position du switch pour l'équipe jaune
+#define BLUE_TEAM LOW    // position du switch pour l'équipe bleue
 
 // PIN du télémètre à ultrason
 #define TRIGER_PIN 44
@@ -52,8 +75,3 @@ const float stepsPerWheelRevolution = MOTOR_STEPS_PER_REV * MICROSTEPS * GEAR_RA
 
 // PIN de la LED de l'ESP
 #define LED_PIN 21
-
-// Coordonées de départ
-#define START_X 0.0f // (mm)
-#define START_Y 0.0f // (mm)
-#define START_ANGLE 0.0f // (degrés)

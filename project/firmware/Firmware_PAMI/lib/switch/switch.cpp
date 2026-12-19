@@ -21,3 +21,8 @@ void waitForTiretteState(uint8_t wantedState)
     }
   }
 }
+
+uint8_t readSwitchState()
+{
+  return digitalRead(SWITCH_PIN);
+}

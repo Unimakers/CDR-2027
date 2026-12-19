@@ -106,9 +106,9 @@ La broche de la tirette est configurée en `INPUT_PULLUP`.
 #define TIRETTE_REMOVED_STATE     HIGH
 ```
 
-Au démarrage, le firmware attend `LOW` pour commencer l'initialisation, puis attend `HIGH` avant d'autoriser `loop()` à s'exécuter. Ces états correspondent à l'utilisation d'un aimant sur l'interrupteur configuré.
+Au démarrage, `readSwitchState()` lit le sélecteur d'équipe : `LOW` correspond à `BLUE_TEAM`, `HIGH` à `YELLOW_TEAM`. La tirette utilise une autre broche : le firmware attend son insertion (`LOW`) avant d'initialiser les périphériques, puis son retrait (`HIGH`) avant d'autoriser `loop()` à s'exécuter.
 
-Le symbole `SWITCH_PIN` vaut 8 mais n'est pas utilisé directement par `setup()` ou `loop()` dans le firmware actuel.
+`setup()` compare séparément les lectures du sélecteur aux deux constantes d'équipe. `defStart()` lit aussi le sélecteur pour déterminer l'orientation initiale. Voir la note sur l'intention de vérifier que l'équipe sélectionnée n'a pas changé dans [la documentation du module switch](switch.md).
 
 ---
 
@@ -118,7 +118,7 @@ Le symbole `SWITCH_PIN` vaut 8 mais n'est pas utilisé directement par `setup()`
 #define LED_PIN 21
 ```
 
-Cette broche est pilotée par le module `monitoring` pendant les attentes de la tirette et en cas d'erreur. Le code configure également `LED_BUILTIN` en sortie dans `setup()`.
+Cette broche est pilotée par le module `initialization` pendant les attentes de la tirette et en cas d'erreur. Le code configure également `LED_BUILTIN` en sortie dans `setup()`.
 
 ---
 
@@ -130,7 +130,7 @@ Cette broche est pilotée par le module `monitoring` pendant les attentes de la 
 ```
 
 - `SWORD_PIN` est utilisé par `src/main.cpp`, connecté au servo de l'épée, à 50 Hz.
-- `CATAPULT_PIN` est défini et une initialisation existe dans `monitoring.cpp`, mais elle n'est pas appelée par `setup()` actuellement.
+- `CATAPULT_PIN` est utilisé par `catapultInit()`, appelée dans la séquence de démarrage.
 
 ---
 
@@ -148,13 +148,9 @@ L'objet `detector` est construit dans `lib/detection/detection.cpp`, mais aucune
 
 ## Position initiale
 
-```cpp
-#define START_X      0.0f  // Position X initiale (mm)
-#define START_Y      0.0f  // Position Y initiale (mm)
-#define START_ANGLE  0.0f  // Orientation initiale (degrés)
-```
+`defStart()` dans `lib/config/config.cpp` initialise actuellement `x` et `y` à `0 mm`. Pour `N_PAMI` entre 1 et 4, l'angle dépend de l'équipe : `180°` pour le bleu et `0°` pour le jaune. Ces valeurs sont copiées vers `x`, `y` et `angle` par `start_init()`.
 
-Ces coordonnées sont utilisées par `converting.cpp` pour initialiser `x`, `y` et `angle`.
+les coordonnées actuelles sont provisoires et leur correspondance avec les positions réelles de départ n'a pas été fournie.
 
 ---
 

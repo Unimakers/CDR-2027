@@ -11,7 +11,7 @@ Cette bibliothèque fait les conversions entre millimètres, pas, angles et coor
 - `y` : position Y suivie en millimètres.
 - `angle` : orientation suivie en degrés.
 
-Les valeurs initiales proviennent de `START_X`, `START_Y` et `START_ANGLE`.
+`start_init()` remplit `x`, `y` et `angle` à partir de `defStart()` dans `lib/config/config.cpp`. Actuellement, `x` et `y` valent 0; `angle` dépend de l'équipe sélectionnée (180° pour le bleu, 0° pour le jaune).
 
 ## Fonctions
 
@@ -22,6 +22,8 @@ Les valeurs initiales proviennent de `START_X`, `START_Y` et `START_ANGLE`.
 - `update_y(y, angleDeg, distanceMm)` : calcule Y avec le sinus de l'angle.
 - `updateAngle(starting_angleDeg, turn_angleDeg)` : additionne l'angle de départ et la rotation, arrondit au degré, puis normalise le résultat entre -180° et 180°.
 
-Les fonctions trigonométriques convertissent les degrés en radians. Les coordonnées restent des `float`; `x`, `y` et `angle` sont initialisés depuis `START_X`, `START_Y` et `START_ANGLE`.
+Les fonctions trigonométriques convertissent les degrés en radians. Les coordonnées restent des `float`; elles sont initialisées au démarrage depuis la configuration du PAMI et l'équipe sélectionnée.
+
+[À confirmer : les coordonnées actuelles sont provisoires et leur correspondance avec les positions réelles de départ n'a pas été fournie.]
 
 Les conversions utilisent `WHEEL_DIAMETER_MM`, `MOTOR_STEPS_PER_REV`, `MICROSTEPS`, `GEAR_RATIO` et `WHEEL_BASE_MM` de `config.h`. Les facteurs `/2` et `/4` sont ceux du code actuel : les confirmer par calibration sur le robot avant de les modifier.

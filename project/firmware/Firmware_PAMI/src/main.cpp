@@ -9,39 +9,21 @@
 
 // Bibliothèques créées
 #include <config.h>
-#include <monitoring.h>
+#include <initialization.h>
 #include <converting.h>
 #include <steppercontrol.h>
-#include <tirette.h>
+#include <switch.h>
 
 Servo sword, catapult;
-status state;
-status::initializing initialize;
-
 
 
 void setup()
 { // Initialisation
-  Serial.begin(115200);
-  const unsigned long serialWaitStart = millis();
-  while (!Serial && millis() - serialWaitStart < 1500)
-  {
-    delay(10);
-  }
-  pinMode(LED_BUILTIN, OUTPUT);
-  pinMode(TIRETTE_PIN, INPUT_PULLUP);
-
-  digitalWrite(LED_PIN, LOW);
-  Serial.println("Please insert tirette\n");
-  state.awaitingtirette();
-
-  initialize.swordInit();
-  initialize.stepperInit();
-
-  state.awaitingstartmatch();
-  
-
-  // detector.setTimeout(40000UL); // Timeout détecteur ultrason
+  start_init();
+  if (readSwitchState() == YELLOW_TEAM)
+    yellow_init();
+  if (readSwitchState() == BLUE_TEAM)
+    blue_init();
 }
 
 void loop()

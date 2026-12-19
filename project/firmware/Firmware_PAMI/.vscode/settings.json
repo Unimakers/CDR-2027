@@ -41,7 +41,7 @@
     "C:/Users/emric/OneDrive/Documents/GitHub/CDR-2027/project/firmware/Firmware_PAMI/include",
     "C:/Users/emric/OneDrive/Documents/GitHub/CDR-2027/project/firmware/Firmware_PAMI/src",
     "C:/Users/emric/OneDrive/Documents/GitHub/CDR-2027/project/firmware/Firmware_PAMI/lib/steppercontrol",
-    "C:/Users/emric/OneDrive/Documents/GitHub/CDR-2027/project/firmware/Firmware_PAMI/lib/monitoring",
+    "C:/Users/emric/OneDrive/Documents/GitHub/CDR-2027/project/firmware/Firmware_PAMI/lib/initialization",
     "C:/Users/emric/OneDrive/Documents/GitHub/CDR-2027/project/firmware/Firmware_PAMI/lib/converting",
     "C:/Users/emric/OneDrive/Documents/GitHub/CDR-2027/project/firmware/Firmware_PAMI/lib/config",
     "C:/Users/emric/OneDrive/Documents/GitHub/CDR-2027/project/firmware/Firmware_PAMI/.pio/libdeps/esp32-s3-devkitm-1/Ultrasonic/src",

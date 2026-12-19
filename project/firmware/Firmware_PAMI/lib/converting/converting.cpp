@@ -7,9 +7,9 @@
 #include <config.h>
 #include <converting.h>
 
-float x = START_X;
-float y = START_Y;
-float angle = START_ANGLE;
+float x = 0.0f;
+float y = 0.0f;
+float angle = 0.0f;
 
 float DistanceToStep(float distanceMm) // converti une distance (en mm) en Steps
 {

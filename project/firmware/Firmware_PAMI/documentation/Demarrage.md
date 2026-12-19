@@ -44,10 +44,10 @@ Toutes les broches et les constantes mécaniques sont centralisées dans [`lib/c
 | Activation des moteurs | `ENABLE_PIN` | GPIO 7 |
 | Tirette | `TIRETTE_PIN` | GPIO 9, entrée avec pull-up interne |
 | Servo de l'épée | `SWORD_PIN` | GPIO 6 |
-| Servo de la catapulte | `CATAPULT_PIN` | GPIO 5, initialisation non appelée actuellement |
+| Servo de la catapulte | `CATAPULT_PIN` | GPIO 5, initialisé pendant la séquence de démarrage |
 | LED d'état | `LED_PIN` | GPIO 21 |
 | Télémètre ultrason | `TRIGER_PIN` / `ECHO_PIN` | GPIO 44 / GPIO 43, non utilisé dans la séquence active |
-| Entrée externe | `SWITCH_PIN` | GPIO 8, non utilisée actuellement |
+| Sélecteur d'équipe | `SWITCH_PIN` | GPIO 8, entrée avec pull-up interne |
 
 ---
 
@@ -63,31 +63,39 @@ Dans VS Code, la barre PlatformIO en bas de l'écran propose :
 
 Raccourci clavier : `Ctrl+Alt+U` pour uploader directement.
 
+Le port USB CDC est activé au démarrage dans `platformio.ini`. `start_init()` lance `Serial` à 115200 bauds et attend au plus 1,5 seconde la connexion du moniteur. Si celui-ci n'est pas connecté pendant ce délai, le firmware continue quand même et les messages déjà envoyés ne seront pas rejoués. Pour voir les premiers messages, ouvrez le moniteur avant de redémarrer la carte.
+
+Pour les sorties :
+
+- `Serial.print()` écrit sans ajouter de retour à la ligne.
+- `Serial.println()` écrit puis ajoute un retour à la ligne.
+- `Serial.printf()` formate plusieurs valeurs, par exemple `Serial.printf("PAMI %i\n", N_PAMI);`; `%i` représente un entier, `%f` un flottant et `\n` un retour à la ligne.
+
 ---
 
 ## 5. Processus d'initialisation d'un PAMI
 
 Le programme entre dans `setup()` une seule fois, dans [`src/main.cpp`](../src/main.cpp), après chaque démarrage ou remise sous tension.
 
-1. Le port série est ouvert à 115200 bauds.
-2. Le programme attend l'ouverture du port série, au maximum 1,5 seconde.
-3. `LED_BUILTIN` et `TIRETTE_PIN` sont configurées en sortie et en entrée avec pull-up. La LED d'état est éteinte.
-4. Le firmware attend l'insertion de la tirette (`TIRETTE_INSERTED_STATE`, `LOW`). L'attente valide l'état deux fois, avec 30 ms entre les lectures.
-5. Après insertion, la LED d'état s'allume et `initialize.swordInit()` règle le servo de l'épée à 50 Hz, le teste et le place d'abord à 0°, puis à 90°.
-6. `initialize.stepperInit()` initialise le moteur FastAccelStepper et connecte les moteurs gauche et droit aux broches STEP avec le pilote RMT.
-7. Les broches DIR et ENABLE sont configurées, la vitesse et l'accélération viennent de `STEPPER_SPEED_HZ` et `STEPPER_ACCELERATION`, puis les sorties moteurs sont activées.
-8. Si un moteur ne se connecte pas, `state.error()` affiche le message et fait clignoter la LED dans une boucle bloquante.
-9. Le firmware attend le retrait de la tirette (`TIRETTE_REMOVED_STATE`, `HIGH`), toujours avec validation de l'état. La LED d'état s'éteint alors et `setup()` se termine.
-10. `loop()` commence et exécute la séquence de déplacements `goTo()` et les commandes du servo de l'épée.
+1. `start_init()` ouvre `Serial` à 115200 bauds et attend au plus 1,5 seconde le moniteur série. Il configure `LED_BUILTIN`, `TIRETTE_PIN` et `SWITCH_PIN`, puis initialise `x`, `y` et `angle` via `defStart()`.
+2. `setup()` teste séparément `readSwitchState() == YELLOW_TEAM` et `readSwitchState() == BLUE_TEAM`. Le code ne mémorise pas une seule lecture pour les deux comparaisons.
+3. La fonction d'équipe attend l'insertion de la tirette (`LOW`) avec validation de l'état deux fois. Le message « Please insert tirette » est affiché avant cette attente.
+4. Après insertion, l'initialisation configure les servos de l'épée et de la catapulte, puis connecte les deux moteurs pas-à-pas et active leurs sorties.
+5. Si un servo ou un moteur ne se connecte pas, `state.error()` affiche une erreur et fait clignoter la LED dans une boucle bloquante.
+6. Après l'initialisation des périphériques, le firmware affiche le numéro du PAMI, l'équipe et les coordonnées de départ.
+7. Le firmware attend le retrait de la tirette (`HIGH`), toujours avec validation de l'état. Ensuite, `setup()` se termine et `loop()` commence.
 
-La routine `initialize.catapultInit()` existe, mais `setup()` ne l'appelle pas. Le télémètre ultrason est également instancié, mais n'est pas lu dans la séquence active.
+Le télémètre ultrason est instancié, mais n'est pas lu dans la séquence active. Les coordonnées sont affichées avec `%f`, donc avec le format flottant par défaut (généralement six décimales).
+
+Les appels `Serial.println()` ajoutent déjà un retour à la ligne. Les messages qui contiennent aussi `\n` peuvent donc être suivis d'une ligne vide supplémentaire.
 
 ### Séquence pratique pour un match
 
 1. Redémarrer la carte.
-2. Insérer l'aimant dans la tirette pour permettre l'initialisation.
-3. Attendre le message de retrait de la tirette.
-4. Retirer l'aimant au signal pour lancer `loop()`.
+2. Ouvrir le moniteur série à 115200 bauds avant le redémarrage si les premiers messages sont nécessaires.
+3. Insérer l'aimant dans la tirette pour permettre l'initialisation des périphériques.
+4. Attendre le message de retrait de la tirette.
+5. Retirer l'aimant au signal pour lancer `loop()`.
 
 Les cibles actuellement exécutées par `loop()` sont `(300, 0)`, `(300, 200)`, `(0, 0)`, `(450, 150)`, `(200, 310)`, puis `(0, 0)`, avec une pause de 500 ms entre les mouvements. Les coordonnées suivies par le firmware sont des estimations issues des déplacements commandés, pas des mesures par retour capteur.
 
@@ -101,8 +109,8 @@ Les cibles actuellement exécutées par `loop()` sont `(300, 0)`, `(300, 200)`, 
 | Déplacements linéaires, rotations et positionnement | [`lib/steppercontrol/steppercontrol.cpp`](../lib/steppercontrol/steppercontrol.cpp), [`lib/steppercontrol/steppercontrol.h`](../lib/steppercontrol/steppercontrol.h) |
 | Conversion millimètres/pas, coordonnées et angle | [`lib/converting/converting.cpp`](../lib/converting/converting.cpp), [`lib/converting/converting.h`](../lib/converting/converting.h) |
 | Broches, vitesses, accélérations et géométrie | [`lib/config/config.h`](../lib/config/config.h) |
-| Détection de l'insertion/retrait de la tirette | [`lib/tirette/tirette.cpp`](../lib/tirette/tirette.cpp), [`lib/tirette/tirette.h`](../lib/tirette/tirette.h) |
-| Messages d'état et initialisation des périphériques | [`lib/monitoring/monitoring.h`](../lib/monitoring/monitoring.h), [`lib/monitoring/monitoring.cpp`](../lib/monitoring/monitoring.cpp) |
+| Détection de l'insertion/retrait de la tirette | [`lib/switch/switch.cpp`](../lib/switch/switch.cpp), [`lib/switch/switch.h`](../lib/switch/switch.h) |
+| Messages d'état et initialisation des périphériques | [`lib/initialization/initialization.h`](../lib/initialization/initialization.h), [`lib/initialization/initialization.cpp`](../lib/initialization/initialization.cpp) |
 | Objet du télémètre ultrason | [`lib/detection/detection.cpp`](../lib/detection/detection.cpp), [`lib/detection/detection.h`](../lib/detection/detection.h) |
 
 Fonctions de déplacement les plus utilisées :

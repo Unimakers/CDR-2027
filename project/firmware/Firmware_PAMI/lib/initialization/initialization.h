@@ -3,8 +3,6 @@
 #include <Arduino.h>
 #include <FastAccelStepper.h>
 
-//Blibliothèques créées
-#include <tirette.h>
 #include <config.h>
 #include <steppercontrol.h>
 
@@ -23,3 +21,7 @@ public:
     void stepperInit();
   };
 };
+
+void start_init();
+void blue_init();
+void yellow_init();
